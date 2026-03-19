@@ -1,0 +1,240 @@
+package com.example.mobileapplicationcoursework;
+
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.media.MediaPlayer;
+import android.os.Bundle;
+import android.os.Handler;
+import android.view.View;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+
+public class MainActivity extends AppCompatActivity {
+
+    TextView scoreText;
+    int score = 0;
+
+    Button red, green, blue, yellow;
+    List<Integer> sequence = new ArrayList<>();
+    List<Integer> playerSequence = new ArrayList<>();
+
+    List<Button> buttons;  // Declare the button list
+
+    int flashDelay = 1000;  // in milliseconds
+    int initialFlashDelay = 1000; // reset value
+    int flashLimit = 100;
+    int flashIncrement = 60;
+
+
+
+
+    boolean userTurn = false;
+
+    MediaPlayer soundRed, soundGreen, soundBlue, soundYellow;
+    MediaPlayer wrongSound;
+
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        // Initialise button
+        red = findViewById(R.id.buttonRed);
+        green = findViewById(R.id.buttonGreen);
+        blue = findViewById(R.id.buttonBlue);
+        yellow = findViewById(R.id.buttonYellow);
+        scoreText = findViewById(R.id.scoreCircle);
+
+        Typeface impact = Typeface.createFromAsset(getAssets(), "fonts/impact.ttf");
+        scoreText.setTypeface(impact);
+
+        // Initialise MediaPlayer to play audio
+        soundRed = MediaPlayer.create(this, R.raw.sound_red);
+        soundGreen = MediaPlayer.create(this, R.raw.sound_green);
+        soundBlue = MediaPlayer.create(this, R.raw.sound_blue);
+        soundYellow = MediaPlayer.create(this, R.raw.sound_yellow);
+        wrongSound = MediaPlayer.create(this, R.raw.wrong_sound);
+        wrongSound.setVolume(0.2f, 0.2f);
+
+
+        // Add buttons to list
+        buttons = new ArrayList<>();
+        buttons.add(red);
+        buttons.add(green);
+        buttons.add(blue);
+        buttons.add(yellow);
+
+        setButtonListeners();
+
+        // Delay the game to allow UI to load
+        new Handler().postDelayed(this::startGame, 1000);
+    }
+
+
+    void setButtonListeners() {
+        View.OnClickListener listener = v -> {
+            if (!userTurn) return;
+
+            int selected = buttons.indexOf((Button) v);
+            if (selected == -1) return;
+
+            // Flash the button according to the sequence
+            flashButton((Button) v);
+
+            playerSequence.add(selected);
+            checkSequence();
+        };
+
+        for (Button btn : buttons) {
+            btn.setOnClickListener(listener);
+        }
+    }
+
+
+
+
+
+    void startGame() {
+        flashDelay = initialFlashDelay; // reset speed
+        sequence.clear();
+        playerSequence.clear();
+        nextRound();
+    }
+
+
+    void nextRound() {
+        userTurn = false;
+        playerSequence.clear();
+
+        sequence.add(new Random().nextInt(buttons.size()));
+        Toast.makeText(this, "Next Round!", Toast.LENGTH_SHORT).show();
+
+        // Decrease delay slightly
+        if (flashDelay > flashLimit) flashDelay -= flashIncrement;
+
+        playSequence();
+    }
+
+
+
+    void playSequence() {
+        Handler handler = new Handler();
+
+        for (int i = 0; i < sequence.size(); i++) {
+            int index = sequence.get(i);
+            int buttonId = buttons.get(index).getId();
+            int delay = i * flashDelay;
+
+            handler.postDelayed(() -> flashButton(findViewById(buttonId)), delay);
+        }
+
+        handler.postDelayed(() -> userTurn = true, sequence.size() * flashDelay);
+    }
+
+
+
+
+    void flashButton(Button btn) {
+        int index = buttons.indexOf(btn);
+        playSound(index);
+
+        int originalColor = ((ColorDrawable) btn.getBackground()).getColor();
+        btn.setBackgroundColor(Color.WHITE);
+
+        new Handler().postDelayed(() -> btn.setBackgroundColor(originalColor), flashDelay / 4);
+    }
+
+
+
+
+
+    void playSound(int index) {
+        MediaPlayer player = null;
+
+        switch (index) {
+            case 0:
+                player = soundRed;
+                break;
+            case 1:
+                player = soundGreen;
+                break;
+            case 2:
+                player = soundBlue;
+                break;
+            case 3:
+                player = soundYellow;
+                break;
+        }
+
+        if (player != null) {
+            if (player.isPlaying()) {
+                player.seekTo(0);
+            } else {
+                player.start();
+            }
+        }
+    }
+
+
+    void playWrongSound() {
+        if (wrongSound != null) {
+            wrongSound.start();
+        }
+    }
+
+
+
+    void checkSequence() {
+        for (int i = 0; i < playerSequence.size(); i++) {
+            if (!playerSequence.get(i).equals(sequence.get(i))) {
+                scoreText.setText(0);
+                playWrongSound(); // play the error sound
+                gameOver();
+                return;
+            }
+        }
+
+        if (playerSequence.size() == sequence.size()) {
+            int score = sequence.size();
+            scoreText.setText(String.valueOf(score)); // score increases each round
+            userTurn = false;
+            new Handler().postDelayed(this::nextRound, 1000);
+        }
+
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        soundRed.release();
+        soundGreen.release();
+        soundBlue.release();
+        soundYellow.release();
+        if (wrongSound != null) wrongSound.release();
+    }
+
+
+
+    void gameOver() {
+        userTurn = false;
+        Toast.makeText(this, "Game Over!", Toast.LENGTH_SHORT).show();
+
+        // Delay before starting new game
+        new Handler().postDelayed(() -> startGame(), 1500); // 1.5 second delay before starting a new game
+    }
+
+
+
+}
+
+
